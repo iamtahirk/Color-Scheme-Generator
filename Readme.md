@@ -1,6 +1,10 @@
 # Color Scheme Generator
 
+[Generate a palette](https://color-scheme-generator-01.netlify.app/)
+
 Pick a starting colour and generate a five-colour palette. Click a swatch to copy its hex code straight into a stylesheet or design tool.
+
+![Five swatches generated from a blue seed using the Triad scheme](color-scheme-generator.jpg)
 
 ## Try it
 
