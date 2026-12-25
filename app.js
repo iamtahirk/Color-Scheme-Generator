@@ -1,70 +1,59 @@
-const submitButton = document.getElementById('submitbutton');
-const colorSeed = document.getElementById('selectedcolor');
-const selectedOption = document.getElementById('coloroptions');
-const colorBoxContainer = document.getElementById('colorcontainer');
+const form = document.querySelector('#colorform');
+const palette = document.querySelector('#colorcontainer');
+const submit = document.querySelector('#submitbutton');
+const status = document.createElement('span');
+status.setAttribute('role', 'status');
+form.after(status);
 
-const getThemes = () => {
-  const chosenColor = colorSeed.value;
-  const chosenOption = selectedOption.value;
-  
-  
-  console.log('Color Seed: ' + chosenColor);
-  console.log('Selected Option: ' + chosenOption);
-
-  fetch (`https://www.thecolorapi.com/scheme?hex=${chosenColor.slice(1,7)}&mode=${chosenOption}&count=5`)
-    .then(response => response.json())
-    .then(data => {
-      
-        colorBoxContainer.innerHTML = '';
-        console.log(data);
-        data.colors.forEach((color, index) => {
-          colorBoxContainer.innerHTML += `<div class="box box${index}" style="background-color: ${color.hex.value}"><span class="colorval">${color.hex.value}</span><span class="copiedtxt">Copied to Clipboard!!</span></div>`;
-        });
-    });
+function swatch(hex, index) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error('Unexpected colour');
+  const box = document.createElement('div');
+  box.className = 'box box' + index;
+  box.style.backgroundColor = hex;
+  const value = document.createElement('span');
+  value.className = 'colorval';
+  value.textContent = hex;
+  const message = document.createElement('span');
+  message.className = 'copiedtxt';
+  box.append(value, message);
+  return box;
 }
 
-submitButton.addEventListener('click', function(event) {
+form.addEventListener('submit', async event => {
   event.preventDefault();
-  
-  // Fetch Color Scheme
-  getThemes();
-
-  //Short delay for the fetch to complete
-  setTimeout(() => {
-    copyColor()
-  }, 2000);
+  const params = new URLSearchParams({
+    hex: document.querySelector('#selectedcolor').value.slice(1),
+    mode: document.querySelector('#coloroptions').value,
+    count: 5
+  });
+  status.textContent = '';
+  submit.disabled = true;
+  try {
+    const response = await fetch('https://www.thecolorapi.com/scheme?' + params, {
+      signal: AbortSignal.timeout(10000)
+    });
+    if (!response.ok) throw new Error('Unable to load palette');
+    const { colors } = await response.json();
+    if (!Array.isArray(colors) || colors.length !== 5) throw new Error('Incomplete palette');
+    palette.replaceChildren(...colors.map((color, i) => swatch(color.hex.value, i)));
+  } catch {
+    status.textContent = 'Unable to load colours. Please try again.';
+  } finally {
+    submit.disabled = false;
+  }
 });
 
-const copyColor = () => {
-  document.querySelectorAll('.box').forEach(color => {
-    color.addEventListener('click', function(event) {
-      event.preventDefault();
-      const copiedPlaceholder = this.querySelector('.copiedtxt');
-      const copiedVal = this.querySelector('.colorval').textContent;
-
-      console.log(copiedVal);
-      //Copy to Clipboard
-      navigator.clipboard.writeText(copiedVal);
-      copiedPlaceholder.classList.add('show');
-      
-      //Show copied text for a short time
-      setTimeout(() => {
-        copiedPlaceholder.classList.remove('show');
-      }, 700);
-    });
-  });
-}
-
-/* Handle Default Coolor Copy, 
-there should be an easier solution but I couldn't work it out
-*/
-function copyColorDefault (id) {
-  const copiedPlaceholder = document.getElementById(id).querySelector('.copiedtxt');
-  const copiedVal = document.getElementById(id).querySelector('.colorval').textContent;
-  console.log(copiedVal);
-  navigator.clipboard.writeText(copiedVal);
-  copiedPlaceholder.classList.add('show');
-  setTimeout(() => {
-    copiedPlaceholder.classList.remove('show');
-  }, 700);
-}
+palette.addEventListener('click', async event => {
+  const box = event.target.closest('.box');
+  if (!box) return;
+  const message = box.querySelector('.copiedtxt');
+  const hex = box.querySelector('.colorval').textContent;
+  try {
+    await navigator.clipboard.writeText(hex);
+    message.textContent = 'Copied to clipboard!';
+  } catch {
+    message.textContent = 'Copy manually: ' + hex;
+  }
+  message.classList.add('show');
+  setTimeout(() => message.classList.remove('show'), 1200);
+});
